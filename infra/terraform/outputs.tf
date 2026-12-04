@@ -33,15 +33,3 @@ output "ansible_inventory" {
 }
 
 # Источник адресов — resources/output, а не вручную заполненный inventory.
-# ЗАДАНИЕ: добавьте вывод, из которого получается готовый
-# список серверов для сценария настройки. Проверить можно так:
-#
-#     tofu output -raw ansible_inventory > ../ansible/inventory.ini
-#     ansible-playbook -i ../ansible/inventory.ini ../ansible/site.yml
-#
-# output "ansible_inventory" {
-#   value = <<-EOT
-#     [app]
-#     ...
-#   EOT
-# }
