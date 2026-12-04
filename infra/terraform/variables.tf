@@ -7,6 +7,16 @@ variable "project_name" {
   default     = "praktikum"
 }
 
+variable "ansible_host" {
+  description = "Адрес опубликованных SSH-портов: 127.0.0.1 для WSL, host.docker.internal для Docker-контроллера"
+  type        = string
+  default     = "127.0.0.1"
+  validation {
+    condition     = can(regex("^[A-Za-z0-9._:-]+$", var.ansible_host))
+    error_message = "Адрес должен быть hostname или IP без пробелов."
+  }
+}
+
 variable "ssh_public_key_path" {
   description = "Путь к вашему открытому ключу — он кладётся на «серверы»"
   type        = string
