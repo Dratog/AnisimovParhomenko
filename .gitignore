@@ -38,3 +38,7 @@ id_rsa*
 .idea/
 .vscode/
 .DS_Store
+
+# Generated Ansible connection settings and private overrides
+infra/ansible/inventory.ini
+infra/ansible/local.yml

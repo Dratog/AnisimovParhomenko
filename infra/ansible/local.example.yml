@@ -1,0 +1,4 @@
+# Copy to ignored local.yml. Public keys only; never paste a private key here.
+partner_public_keys: []
+# Add the second participant's public key before the pair acceptance check.
+accounts_url: http://host.docker.internal:8001
