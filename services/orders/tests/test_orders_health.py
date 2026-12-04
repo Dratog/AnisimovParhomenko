@@ -4,6 +4,8 @@
 что окружение собрано правильно.
 """
 
+from importlib.metadata import version
+
 from fastapi.testclient import TestClient
 
 from orders.main import app
@@ -15,4 +17,5 @@ def test_health_returns_ok():
     response = client.get("/health")
 
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "service": "orders"}
+    assert response.json() == {"status": "ok", "service": "orders", "version": version("orders")}
+    assert app.version == version("orders")
