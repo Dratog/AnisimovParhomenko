@@ -1,0 +1,49 @@
+name: Выпуск orders
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Проверить включение исходников в main
+        run: |
+          git fetch origin main
+          git merge-base --is-ancestor HEAD origin/main
+      - name: Проверить номер версии
+        run: python scripts/check_release_version.py "$GITHUB_REF_NAME"
+      - name: Проверить код
+        run: |
+          make setup
+          make lint
+          make test
+      - name: Собрать wheel и контрольную сумму
+        run: |
+          python -m pip install build
+          python -m build --wheel --outdir dist services/orders
+          cd dist
+          sha256sum orders-*.whl > SHA256SUMS
+      - name: Опубликовать неизменяемый выпуск
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # gh release create refuses an existing release; never use upload --clobber.
+          gh release create "$GITHUB_REF_NAME" dist/orders-*.whl dist/SHA256SUMS \
+            --verify-tag --title "orders $GITHUB_REF_NAME" --generate-notes
