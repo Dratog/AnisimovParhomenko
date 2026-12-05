@@ -16,7 +16,7 @@ APP_VERSION = version("orders")
 
 app = FastAPI(
     title="Сервис заказов",
-    description="Заготовка.",
+    description="Сервис заказов с проверкой клиента и наблюдаемой версией выпуска.",
     version=APP_VERSION,
 )
 
@@ -32,6 +32,3 @@ class HealthRead(BaseModel):
 @app.get("/health", response_model=HealthRead, tags=["Служебное"], summary="Жив ли сервис")
 def health() -> HealthRead:
     return HealthRead(status="ok", service=settings.service_name, version=APP_VERSION)
-
-
-# TODO Изменить description (пример задачи)
