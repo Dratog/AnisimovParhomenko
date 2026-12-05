@@ -4,7 +4,8 @@ import pytest
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import Session
 
-from orders.migrate import migrate
+from orders.config import settings
+from orders.migrate import main, migrate
 from orders.models import Order
 
 
@@ -54,3 +55,21 @@ def test_incompatible_existing_schema_is_rejected(tmp_path):
     with pytest.raises(RuntimeError, match="incompatible"):
         migrate(url)
     engine.dispose()
+
+
+def test_cli_upgrade_repeat_and_empty_database_downgrade(tmp_path, monkeypatch, capsys):
+    url = f"sqlite:///{tmp_path / 'cli.db'}"
+    monkeypatch.setattr(settings, "database_url", url)
+    monkeypatch.setattr("sys.argv", ["orders.migrate", "upgrade", "head"])
+    main()
+    assert "Schema upgraded:" in capsys.readouterr().out
+    main()
+    assert "Schema unchanged: 002_note" in capsys.readouterr().out
+    monkeypatch.setattr("sys.argv", ["orders.migrate", "downgrade", "base"])
+    main()
+    assert "Schema upgraded:" in capsys.readouterr().out
+    engine = create_engine(url)
+    assert not inspect(engine).has_table("orders")
+    engine.dispose()
+    with pytest.raises(ValueError, match="Only upgrade and downgrade"):
+        migrate(url, "unsupported")
