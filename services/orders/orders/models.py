@@ -17,6 +17,7 @@ class Order(Base):
     account_id: Mapped[int] = mapped_column(nullable=False)
     item: Mapped[str] = mapped_column(String, nullable=False)
     quantity: Mapped[int] = mapped_column(nullable=False)
+    note: Mapped[str | None] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
