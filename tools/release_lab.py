@@ -127,8 +127,9 @@ def deploy(args):
     )
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
+    ansible = Path(sys.executable).with_name("ansible-playbook")
     command = [
-        "ansible-playbook",
+        str(ansible) if ansible.is_file() else "ansible-playbook",
         "-i",
         "infra/ansible/inventory.ini",
         "infra/ansible/site.yml",
