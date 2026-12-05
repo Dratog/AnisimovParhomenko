@@ -23,15 +23,13 @@ output "servers" {
   ]
 }
 
-# ЗАДАНИЕ: добавьте вывод, из которого получается готовый
-# список серверов для сценария настройки. Проверить можно так:
-#
-#     tofu output -raw ansible_inventory > ../ansible/inventory.ini
-#     ansible-playbook -i ../ansible/inventory.ini ../ansible/site.yml
-#
-# output "ansible_inventory" {
-#   value = <<-EOT
-#     [app]
-#     ...
-#   EOT
-# }
+output "ansible_inventory" {
+  description = "Inventory из управляемых серверов и их опубликованных SSH-портов"
+  value = join("\n", concat(
+    ["[app]"],
+    [for server in docker_container.server : "${server.name} ansible_host=${var.ansible_host} ansible_port=${one([for port in server.ports : port.external if port.internal == 22])}"],
+    ["", "[app:vars]", "ansible_user=deploy", "ansible_ssh_private_key_file=~/.ssh/id_ed25519", "ansible_python_interpreter=/usr/bin/python3", "# Only for disposable local training containers.", "ansible_ssh_common_args='-o StrictHostKeyChecking=accept-new -o UserKnownHostsFile=/dev/null'", ""]
+  ))
+}
+
+# Источник адресов — resources/output, а не вручную заполненный inventory.

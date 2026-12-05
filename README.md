@@ -179,6 +179,11 @@ HTTP-клиенты читают настройки `ACCOUNTS_TEST_URL` и `ORDE
 
 Для учебного стенда OpenTofu: [создание, проверка и удаление стенда](docs/opentofu-stand.md).
 
+Этап 3: [роли Ansible и inventory](docs/ansible-stand.md),
+[MinIO, миграция и блокировка state](docs/state-backend.md),
+[секреты и восстановление](docs/stand-recovery.md),
+[проверка и порядок слияния зависимых PR](docs/stage3-review.md).
+
 Не гадайте — запустите проверку. Она ничего не ставит и не меняет, только
 смотрит и рассказывает:
 

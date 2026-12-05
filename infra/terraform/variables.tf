@@ -7,6 +7,16 @@ variable "project_name" {
   default     = "praktikum"
 }
 
+variable "ansible_host" {
+  description = "Адрес опубликованных SSH-портов: 127.0.0.1 для WSL, host.docker.internal для Docker-контроллера"
+  type        = string
+  default     = "127.0.0.1"
+  validation {
+    condition     = can(regex("^[A-Za-z0-9._:-]+$", var.ansible_host))
+    error_message = "Адрес должен быть hostname или IP без пробелов."
+  }
+}
+
 variable "ssh_public_key_path" {
   description = "Путь к вашему открытому ключу — он кладётся на «серверы»"
   type        = string
@@ -38,10 +48,14 @@ variable "db_user" {
 }
 
 variable "db_password" {
-  description = "Пароль базы данных (учебный, только для стенда)"
+  description = "Пароль из TF_VAR_db_password; не хранить в tfvars или Git"
   type        = string
-  default     = "praktikum"
   sensitive   = true
+  nullable    = false
+  validation {
+    condition     = length(var.db_password) >= 16
+    error_message = "Передайте пароль не короче 16 символов через TF_VAR_db_password."
+  }
 }
 
 variable "db_name" {
@@ -53,5 +67,5 @@ variable "db_name" {
 variable "db_port" {
   description = "Порт, на котором база данных видна на вашей машине"
   type        = number
-  default     = 5432
+  default     = 15433
 }
