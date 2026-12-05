@@ -46,6 +46,18 @@ jobs:
           assert version("orders") == expected
           assert health().model_dump() == {"status": "ok", "service": "orders", "version": expected}
           PY
+      - name: Проверить миграции из установленного wheel
+        env:
+          DATABASE_URL: sqlite:////tmp/orders-wheel-migration.db
+        run: |
+          python -m orders.migrate upgrade head
+          python -m orders.migrate upgrade head
+          python - <<'PY'
+          import sqlite3
+          connection = sqlite3.connect('/tmp/orders-wheel-migration.db')
+          assert connection.execute('SELECT version_num FROM alembic_version').fetchone() == ('002_note',)
+          assert 'note' in {row[1] for row in connection.execute('PRAGMA table_info(orders)')}
+          PY
       - name: Проверить синтаксис Ansible
         run: |
           python -m pip install 'ansible-core>=2.19,<2.20'
