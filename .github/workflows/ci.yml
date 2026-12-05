@@ -46,6 +46,12 @@ jobs:
           assert version("orders") == expected
           assert health().model_dump() == {"status": "ok", "service": "orders", "version": expected}
           PY
+      - name: Проверить синтаксис Ansible
+        run: |
+          python -m pip install 'ansible-core>=2.19,<2.20'
+          ansible-galaxy collection install -r infra/ansible/requirements.yml
+          ANSIBLE_CONFIG="$PWD/infra/ansible/ansible.cfg" ansible-playbook \
+            -i infra/ansible/inventory.example.ini infra/ansible/site.yml --syntax-check
 
   build-secrets:
     name: Сборка с Actions Secrets
