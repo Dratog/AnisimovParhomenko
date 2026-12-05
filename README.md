@@ -184,6 +184,11 @@ HTTP-клиенты читают настройки `ACCOUNTS_TEST_URL` и `ORDE
 [секреты и восстановление](docs/stand-recovery.md),
 [проверка и порядок слияния зависимых PR](docs/stage3-review.md).
 
+Этап 4: [выпуски](docs/releases.md), [установка](docs/deploy-releases.md),
+[rollback](docs/rollback.md), [миграции](docs/orders-migrations.md),
+[аварийный runbook](docs/runbook.md), [передача и порядок слияния](docs/stage4-review.md).
+Актуальные имена веток и обновление локальных клонов — в [правилах именования](docs/branches.md).
+
 Не гадайте — запустите проверку. Она ничего не ставит и не меняет, только
 смотрит и рассказывает:
 
