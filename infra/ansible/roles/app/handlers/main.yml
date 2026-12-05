@@ -1,5 +1,18 @@
 ---
-- name: Restart orders
+- name: Reread Supervisor configuration
+  ansible.builtin.command: supervisorctl reread
+  register: supervisor_reread
+  changed_when: "'No config updates' not in supervisor_reread.stdout"
+  listen: Restart orders
+
+- name: Apply Supervisor configuration
+  ansible.builtin.command: supervisorctl update orders
+  register: supervisor_update
+  changed_when: "supervisor_update.stdout | length > 0"
+  listen: Restart orders
+
+- name: Restart selected orders version
   community.general.supervisorctl:
     name: orders
     state: restarted
+  listen: Restart orders

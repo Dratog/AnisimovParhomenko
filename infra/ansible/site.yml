@@ -2,11 +2,18 @@
 - name: Install the local orders wheel on both training servers
   hosts: app
   become: true
+  gather_facts: false
+  serial: 1
+  any_errors_fatal: true
   vars:
-    app_version: "0.1.0"
     app_root: /opt/orders
-    wheel_name: "orders-{{ app_version }}-py3-none-any.whl"
-    wheel_src: "{{ wheel_path | default(playbook_dir ~ '/../../dist/' ~ wheel_name) }}"
+    package_version: "{{ version | default('v0.1.0') | regex_replace('^v', '') }}"
+    wheel_name: "orders-{{ package_version }}-py3-none-any.whl"
+    release_repository: Dratog/AnisimovParhomenko
+    release_base_url: "https://github.com/{{ release_repository }}/releases/download"
+    release_cache: "{{ lookup('env', 'HOME') }}/.cache/anisimov-releases"
+    orders_launch_module: orders.main:app
+    orders_bind_port: 8000
     accounts_url: http://host.docker.internal:8001
     partner_public_keys: []
   pre_tasks:
@@ -14,9 +21,13 @@
       ansible.builtin.assert:
         that: not ansible_check_mode
         fail_msg: "Use --syntax-check for static validation; --check cannot bootstrap this example."
-    - name: Validate the wheel version
+    - name: Validate release and launch parameters
       ansible.builtin.assert:
-        that: app_version is match('^[0-9]+\.[0-9]+\.[0-9]+$')
+        that:
+          - package_version is match('^[0-9]+\.[0-9]+\.[0-9]+$')
+          - release_repository is match('^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$')
+          - orders_launch_module is match('^[A-Za-z_][A-Za-z0-9_.]*:[A-Za-z_][A-Za-z0-9_]*$')
+          - orders_bind_port | int > 0 and orders_bind_port | int < 65536
   roles:
     - base
     - app
