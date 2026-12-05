@@ -2,16 +2,36 @@
 
 | Карточка / Issue | Ветка | База PR | PR |
 | --- | --- | --- | --- |
-| 4.1 / #33 | codex/stage4-1-release | stage3-4-secrets | #38 |
-| 4.2 / #34 | codex/stage4-2-deploy | codex/stage4-1-release | #39 |
-| 4.3 / #35 | codex/stage4-3-rollback | codex/stage4-2-deploy | #40 |
-| 4.4 / #36 | codex/stage4-4-migrations | codex/stage4-3-rollback | #41 |
-| 4.5 / #37 | codex/stage4-5-runbook | codex/stage4-4-migrations | PR этой ветки |
+| 4.1 / #33 | stage4-1-release | stage3-4-secrets | #43 |
+| 4.2 / #34 | stage4-2-deploy | stage4-1-release | #44 |
+| 4.3 / #35 | stage4-3-rollback | stage4-2-deploy | #45 |
+| 4.4 / #36 | stage4-4-migrations | stage4-3-rollback | #46 |
+| 4.5 / #37 | stage4-5-runbook | stage4-4-migrations | #47 |
 
 Проверять в порядке 4.1 → 4.2 → 4.3 → 4.4 → 4.5. Смотреть diff относительно
 базы каждой ветки. CI выполняет unit/API, lint, сборку образов, реальную Compose
 интеграцию, поиск секретов во всей истории, доставку Actions Secret, установку
 wheel/health и синтаксис Ansible; с 4.4 — также миграции из установленного wheel.
+
+## Автоматическое закрытие задач
+
+В описаниях PR стоят строки Closes. GitHub применяет их при слиянии в
+основную ветку main. Слияние в родительскую ветку этого не делает.
+
+- PR #43: Closes #33, Closes #29, Closes #30, Closes #31.
+- PR #44: Closes #34.
+- PR #45: Closes #35.
+- PR #46: Closes #36.
+- PR #47: Closes #37.
+
+Первый PR подхватывает незакрытые задачи ранее реализованного этапа 3:
+их код присутствует в истории этой ветки. Задачи не закрываются вручную
+и не объявляются принятыми до review/включения в main.
+
+Переименование веток потребовало согласованной замены пяти PR: старые
+#38–#42 закрыты без merge, обсуждения и первоначальные проверки сохранены,
+старые и новые PR содержат взаимные ссылки. Коммиты сохранены; функциональный
+код не менялся. Текущие имена веток — в branches.md.
 
 ## Сначала завершить продвижение этапа 3
 
@@ -35,25 +55,25 @@ wheel/health и синтаксис Ansible; с 4.4 — также миграци
 
 | Обновляемая ветка | Когда | Старая граница родителя |
 | --- | --- | --- |
-| codex/stage4-1-release | Весь этап 3 уже в main | 1ee20ef |
-| codex/stage4-2-deploy | #38 уже в main | 3ea275f |
-| codex/stage4-3-rollback | #39 уже в main | 4f25b2d |
-| codex/stage4-4-migrations | #40 уже в main | ea70d82 |
-| codex/stage4-5-runbook | #41 уже в main | f1e0731 |
+| stage4-1-release | Весь этап 3 уже в main | 1ee20ef |
+| stage4-2-deploy | #43 уже в main | 3ea275f |
+| stage4-3-rollback | #44 уже в main | 4f25b2d |
+| stage4-4-migrations | #45 уже в main | ea70d82 |
+| stage4-5-runbook | #46 уже в main | f1e0731 |
 
 Пример для второй карточки, после squash первой:
 
 ```bash
 git status --short  # продолжать только при чистом дереве
 git fetch origin
-git switch codex/stage4-2-deploy
+git switch stage4-2-deploy
 git branch backup-stage4-2-before-rebase
 git rebase --onto origin/main 3ea275f
 git diff origin/main...HEAD --stat
 make lint
 make test
-git push --force-with-lease origin codex/stage4-2-deploy
-gh pr edit 39 --base main
+git push --force-with-lease origin stage4-2-deploy
+gh pr edit 44 --base main
 ```
 
 Для остальных подставьте ветку и границу из таблицы. Старый родитель исключается
@@ -72,7 +92,7 @@ releases.md. Если все PR уже вошли, отметьте соотве
 
 ```bash
 git fetch origin
-RELEASE_COMMIT=$(gh api repos/Dratog/AnisimovParhomenko/pulls/38 --jq .merge_commit_sha)
+RELEASE_COMMIT=$(gh api repos/Dratog/AnisimovParhomenko/pulls/43 --jq .merge_commit_sha)
 git merge-base --is-ancestor "$RELEASE_COMMIT" origin/main
 git show "$RELEASE_COMMIT:services/orders/pyproject.toml" | python3.12 -c \
   'import sys,tomllib; assert tomllib.loads(sys.stdin.read())["project"]["version"]=="0.1.0"'
@@ -81,7 +101,7 @@ git push origin v0.1.0
 gh release view v0.1.0
 ```
 
-Для v0.2.0 используйте #40 и проверку 0.2.0; для v0.3.0 — #41 и 0.3.0.
+Для v0.2.0 используйте #45 и проверку 0.2.0; для v0.3.0 — #46 и 0.3.0.
 Если commit не входит в main или версия не совпадает, остановиться. Существующие
 метки и assets не переезжают. Проверьте успешный release workflow, wheel,
 SHA256SUMS и sha256sum -c. Затем сохраните данные, создайте чистые release-окружения
