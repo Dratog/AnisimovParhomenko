@@ -19,6 +19,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  release-check:
+    name: Проверка wheel выпуска
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Проверить версии и собрать wheel без публикации
+        run: |
+          VERSION=$(python -c 'import tomllib; print(tomllib.load(open("services/orders/pyproject.toml", "rb"))["project"]["version"])')
+          python scripts/check_release_version.py "v$VERSION"
+          if python scripts/check_release_version.py v999.999.999; then exit 1; fi
+          python -m pip install build
+          python -m build --wheel --outdir dist services/orders
+          (cd dist && sha256sum orders-*.whl > SHA256SUMS && sha256sum -c SHA256SUMS)
+      - name: Проверить health установленного wheel
+        run: |
+          python -m pip install dist/orders-*.whl
+          python - <<'PY'
+          import tomllib
+          from importlib.metadata import version
+          from orders.main import health
+          expected = tomllib.load(open("services/orders/pyproject.toml", "rb"))["project"]["version"]
+          assert version("orders") == expected
+          assert health().model_dump() == {"status": "ok", "service": "orders", "version": expected}
+          PY
+
   build-secrets:
     name: Сборка с Actions Secrets
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
