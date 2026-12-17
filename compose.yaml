@@ -43,9 +43,9 @@ services:
         condition: service_healthy
     ports:
       - "8002:8000"
-    # В свежей SQLite-базе создаём таблицы перед приёмом запросов.
+    # Совместимые миграции выполняются до приёма запросов.
     command: >
-      sh -c "python -c 'from orders.db import Base, engine; import orders.models; Base.metadata.create_all(engine)' &&
+      sh -c "python -m orders.migrate upgrade head &&
              exec uvicorn orders.main:app --host 0.0.0.0 --port 8000"
 
 volumes:
