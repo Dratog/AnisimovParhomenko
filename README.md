@@ -7,9 +7,9 @@
 Перед сдачей: [аудит от 17.12.2026 и готовность всех карточек](docs/finalization-2026-12-17.md),
 [порядок включения этапа 4 в main](docs/stage4-review.md),
 [публикация wheel и SHA256SUMS](docs/releases.md).
-Актуальные опубликованные пакеты должны находиться в
-[GitHub Releases](https://github.com/Dratog/AnisimovParhomenko/releases).
-На дату аудита их публикация ожидает обязательного Approve и merge release workflow.
+Опубликованы [v0.1.0](https://github.com/Dratog/AnisimovParhomenko/releases/tag/v0.1.0)
+и [v0.2.0](https://github.com/Dratog/AnisimovParhomenko/releases/tag/v0.2.0):
+каждый содержит wheel и SHA256SUMS. Этап 4 включён в main после Approve напарника.
 
 ---
 
@@ -68,7 +68,7 @@
 
 ```
 services/accounts/   сервис клиентов — ГОТОВ, это образец
-services/orders/     сервис заказов — ЗАГОТОВКА, дописываете вы
+services/orders/     сервис заказов — API, версии пакетов и миграции
 infra/server-image/  образ учебного «сервера»: ssh и надзиратель
 infra/terraform/     описание стенда кодом 
 infra/ansible/       сценарий настройки серверов 
@@ -110,7 +110,7 @@ make up
 
 Сервис клиентов запускается после готовности PostgreSQL и применяет миграции.
 Сервис заказов запускается после успешной проверки готовности сервиса клиентов
-и создаёт отсутствующие таблицы своей базы данных.
+и применяет совместимые миграции своей базы данных.
 Первая сборка требует доступа к Docker Hub и PyPI и может занять несколько минут.
 
 Проверьте состояние контейнеров:

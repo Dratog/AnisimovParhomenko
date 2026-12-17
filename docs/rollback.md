@@ -36,3 +36,13 @@ python tools/release_lab.py build 2a8063d 0.2.0
 python tools/release_lab.py deploy 0.2.0 --label upgrade-0_2_0
 python tools/release_lab.py deploy 0.1.0 --cached --label rollback-0_2_to_0_1
 ```
+
+## Публичная проверка 17.12.2026
+
+После Approve и включения #49–#53 в main опубликованы v0.1.0 и v0.2.0.
+Обе версии установлены штатным Ansible из GitHub Releases на обоих узлах;
+проверены SHA256, metadata, pip check и точные health. Повтор каждой версии
+дал changed=0 на обоих. Возврат публичной 0.2.0 → 0.1.0 занял **32.898 с**, exit=0; оба health=0.1.0.
+БД сохранены; прежние лабораторные releases архивированы, их маркеры не
+подменялись. Полная таблица измерений и SHA — finalization-2026-12-17.md;
+логи/проверки — ~/.local/state/anisimov-finalization/20261217/public вне Git.
