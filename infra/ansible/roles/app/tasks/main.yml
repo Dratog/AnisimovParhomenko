@@ -1,38 +1,116 @@
 ---
-- name: Copy the locally built wheel to the server
+- name: Select immutable release directory
+  ansible.builtin.set_fact:
+    release_dir: "{{ app_root }}/releases/{{ package_version }}"
+    release_record: {}
+
+- name: Inspect completed installation
+  ansible.builtin.stat:
+    path: "{{ release_dir }}/release.json"
+  register: release_marker
+
+- name: Read completed installation
+  ansible.builtin.slurp:
+    src: "{{ release_dir }}/release.json"
+  register: marker_data
+  when: release_marker.stat.exists
+
+- name: Decode installation record
+  ansible.builtin.set_fact:
+    release_record: "{{ marker_data.content | b64decode | from_json }}"
+  when: release_marker.stat.exists
+
+- name: Require trusted SHA256 on first installation
+  ansible.builtin.assert:
+    that: release_checksum | default('') is match('^sha256:[a-fA-F0-9]{64}$')
+    fail_msg: "First installation requires release_checksum=sha256:<trusted SHA256SUMS digest>"
+  when: not release_marker.stat.exists
+
+- name: Refuse changing an installed version
+  ansible.builtin.assert:
+    that:
+      - release_record.version == package_version
+      - (release_checksum | default(release_record.checksum) | lower) == (release_record.checksum | lower)
+  when: release_marker.stat.exists
+
+- name: Install verified release before switching current
+  when: not release_marker.stat.exists
+  block:
+    - name: Create controller artifact cache
+      ansible.builtin.file:
+        path: "{{ release_cache }}"
+        state: directory
+        mode: "0700"
+      delegate_to: localhost
+      become: false
+
+    - name: Download exact wheel and verify SHA256
+      ansible.builtin.get_url:
+        url: "{{ release_base_url }}/v{{ package_version }}/{{ wheel_name }}"
+        dest: "{{ release_cache }}/{{ wheel_name }}"
+        checksum: "{{ release_checksum }}"
+        mode: "0600"
+        timeout: 60
+      delegate_to: localhost
+      become: false
+
+    - name: Copy verified artifact
+      ansible.builtin.copy:
+        src: "{{ release_cache }}/{{ wheel_name }}"
+        dest: "{{ app_root }}/packages/{{ wheel_name }}"
+        owner: deploy
+        group: deploy
+        mode: "0644"
+
+    - name: Verify target copy
+      ansible.builtin.stat:
+        path: "{{ app_root }}/packages/{{ wheel_name }}"
+        checksum_algorithm: sha256
+      register: target_wheel
+
+    - name: Reject damaged target copy
+      ansible.builtin.assert:
+        that: "target_wheel.stat.checksum == (release_checksum.split(':')[1] | lower)"
+
+    - name: Create release directory
+      ansible.builtin.file:
+        path: "{{ release_dir }}"
+        state: directory
+        owner: deploy
+        group: deploy
+        mode: "0755"
+
+    - name: Install artifact in separate environment
+      ansible.builtin.pip:
+        name: "{{ app_root }}/packages/{{ wheel_name }}"
+        virtualenv: "{{ release_dir }}/venv"
+        virtualenv_command: /usr/bin/python3 -m venv
+        extra_args: --force-reinstall
+      become_user: deploy
+      environment:
+        PIP_DEFAULT_TIMEOUT: '60'
+        PIP_RETRIES: '5'
+
+- name: Verify installed metadata before activation
+  ansible.builtin.command:
+    argv:
+      - "{{ release_dir }}/venv/bin/python"
+      - -c
+      - "from importlib.metadata import version; print(version('orders'))"
+  register: installed_release
+  changed_when: false
+  failed_when: installed_release.stdout != package_version
+
+- name: Record complete immutable environment
   ansible.builtin.copy:
-    src: "{{ wheel_src }}"
-    dest: "{{ app_root }}/packages/{{ wheel_name }}"
+    content: "{{ {'version': package_version, 'checksum': release_checksum} | to_nice_json }}\n"
+    dest: "{{ release_dir }}/release.json"
     owner: deploy
     group: deploy
     mode: "0644"
-  register: orders_artifact
+  when: not release_marker.stat.exists
 
-- name: Read the installed package version if the virtual environment exists
-  ansible.builtin.command:
-    argv:
-      - "{{ app_root }}/venv/bin/python"
-      - -c
-      - "from importlib.metadata import version; print(version('orders'))"
-  register: installed_orders
-  changed_when: false
-  failed_when: false
-
-- name: Install the exact local artifact into an isolated environment
-  ansible.builtin.pip:
-    name: "{{ app_root }}/packages/{{ wheel_name }}"
-    virtualenv: "{{ app_root }}/venv"
-    virtualenv_command: /usr/bin/python3 -m venv
-    state: present
-    extra_args: --force-reinstall
-  become_user: deploy
-  environment:
-    PIP_DEFAULT_TIMEOUT: '60'
-    PIP_RETRIES: '5'
-  when: orders_artifact.changed or installed_orders.rc != 0 or installed_orders.stdout != app_version
-  notify: Restart orders
-
-- name: Render the application settings
+- name: Render shared settings outside releases
   ansible.builtin.template:
     src: orders.env.j2
     dest: "{{ app_root }}/.env"
@@ -41,7 +119,27 @@
     mode: "0600"
   notify: Restart orders
 
-- name: Render the Supervisor program
+- name: Bootstrap training SQLite database
+  ansible.builtin.command:
+    argv:
+      - "{{ release_dir }}/venv/bin/python"
+      - -c
+      - "from orders.db import Base, engine; import orders.models; Base.metadata.create_all(engine)"
+    chdir: "{{ app_root }}"
+    creates: "{{ app_root }}/orders.db"
+  become_user: deploy
+
+- name: Atomically select verified release
+  ansible.builtin.file:
+    src: "{{ release_dir }}"
+    dest: "{{ app_root }}/current"
+    state: link
+    owner: deploy
+    group: deploy
+    force: true
+  notify: Restart orders
+
+- name: Render Supervisor with current path
   ansible.builtin.template:
     src: orders.conf.j2
     dest: /etc/supervisor/conf.d/orders.conf
@@ -50,32 +148,25 @@
     mode: "0644"
   notify: Restart orders
 
-- name: Apply configuration and restarts before checking health
+- name: Apply handlers before checking running version
   ansible.builtin.meta: flush_handlers
 
-- name: Keep the configured program running
+- name: Recover explicitly stopped program
   community.general.supervisorctl:
     name: orders
     state: started
 
-- name: Wait for the local service health endpoint
+- name: Wait for requested running version
   ansible.builtin.uri:
     url: http://127.0.0.1:8000/health
     status_code: 200
     return_content: true
     timeout: 3
   register: orders_health
-  until: orders_health.status == 200 and (orders_health.json.status | default('')) == 'ok'
+  until: >-
+    orders_health.status == 200 and
+    (orders_health.json.status | default('')) == 'ok' and
+    (orders_health.json.version | default('')) == package_version
   retries: 10
   delay: 2
   changed_when: false
-
-- name: Check the installed distribution version
-  ansible.builtin.command:
-    argv:
-      - "{{ app_root }}/venv/bin/python"
-      - -c
-      - "from importlib.metadata import version; print(version('orders'))"
-  register: verified_orders
-  changed_when: false
-  failed_when: verified_orders.stdout != app_version

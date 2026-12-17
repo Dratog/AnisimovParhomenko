@@ -19,10 +19,7 @@ case "${1:-up}" in
     tofu -chdir=infra/terraform init -input=false "${plugin_args[@]}"
     tofu -chdir=infra/terraform apply -var="db_port=${DB_PORT:-15433}" -auto-approve
     python3.12 scripts/write_inventory.py
-    python -m build --wheel --no-isolation --outdir dist services/orders
-    extra=()
-    if [[ -f infra/ansible/local.yml ]]; then extra=(-e @infra/ansible/local.yml); fi
-    ansible-playbook -i infra/ansible/inventory.ini infra/ansible/site.yml "${extra[@]}"
+    bash tools/deploy.sh "${VERSION:?Select an available release VERSION}" "${RELEASE_CHECKSUM:-}"
     ;;
   destroy)
     # Interactive confirmation; only resources belonging to this state.
